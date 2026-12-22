@@ -1,0 +1,7 @@
+{
+	global:
+	spdk_bdev_split_create_parts;
+	spdk_bdev_split_part_name;
+
+	local: *;
+};

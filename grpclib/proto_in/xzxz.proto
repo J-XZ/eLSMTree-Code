@@ -1,0 +1,1361 @@
+syntax = "proto3";
+
+message WaitServerToQuitArg {
+  int32 type = 1;
+  uint32 node_id = 2;
+  uint64 boot_inc = 3;
+}
+message WaitServerToQuitReply {}
+
+message ReportClientConnectedArg {
+  int32 role = 1;
+  int32 node_id = 2;
+  uint64 boot_epoch = 3;
+  int32 phase = 4;
+}
+message ReportClientConnectedReply {}
+
+message EmptyTestArg {}
+message EmptyTestReply { uint64 boot_inc = 1; }
+
+message L0BloomBitmapPb {
+  uint32 entries = 1;
+  double error = 2;
+  uint64 bits = 3;
+  uint32 hashes = 4;
+  bytes bitmap = 5;
+}
+
+message L0BloomSpanPb {
+  bytes min_user_key = 1;
+  bytes max_user_key = 2;
+  int32 bitmap_index = 3;
+  uint64 source_file_number = 4;
+}
+
+message L0BloomPb {
+  repeated L0BloomBitmapPb bitmaps = 1;
+  repeated L0BloomSpanPb spans = 2;
+}
+
+message SubcompactionBloomChunkPb {
+  uint32 block_begin = 1;
+  uint32 block_end = 2;
+  L0BloomBitmapPb bitmap = 3;
+}
+
+message FileMetaDataPb {
+  uint64 number = 1;
+  uint64 file_size = 2;
+  bytes smallest = 3;
+  bytes largest = 4;
+  uint64 l0_run_id = 5;
+  uint32 l0_tier = 6;
+  uint64 l0_order_min = 7;
+  uint64 l0_order_max = 8;
+  L0BloomPb l0_bloom = 9;
+}
+
+message RpcObjectHandlePb {
+  uint64 epoch = 1;
+  uint64 id = 2;
+  uint64 generation = 3;
+}
+
+message VersionGcMetaPb {
+  uint64 pool_incarnation = 1;
+  int32 slot_id = 2;
+  uint64 vt_seq = 3;
+}
+
+message StagingRefPb {
+  string attempt_id = 1;
+  uint32 chunk_count = 2;
+  uint64 block_count = 3;
+  uint64 pool_incarnation = 4;
+  int32 slot_id = 5;
+  uint64 db_incarnation = 6;
+}
+
+message RefreshMembershipArg {}
+message RefreshMembershipReply {
+  uint64 authority_epoch = 1;
+  uint64 membership_epoch = 2;
+  repeated uint32 ordered_compute_node_ids = 3;
+  uint32 main_node_id = 4;
+  string capability_digest = 5;
+}
+
+message RecoverVersionArg {
+  // Failover only. Happy-path RecoverVersion leaves this false and does not
+  // dump replica DRAM.
+  bool harvest_replica_mem = 1;
+  RpcObjectHandlePb replica_mem_snapshot = 2;
+  uint32 replica_mem_group = 3;
+  uint64 replica_mem_offset = 4;
+  int32 target_slot = 5;
+  uint64 owner_epoch = 6;
+  bool for_replica_slot = 7;
+  ProcessIdentityPb requester = 8;
+}
+message RecoverVersionReply {
+  message FileMetaDataList { repeated FileMetaDataPb file_meta_data_list = 1; }
+
+  repeated FileMetaDataList file_meta_data_list_list = 1;
+  RpcObjectHandlePb remote_version = 2;
+  uint64 last_sequence = 3;
+  uint64 latest_edit_id = 4;
+  uint64 authority_epoch = 5;
+  uint64 copy_latest_edit_id = 6;
+  uint64 membership_epoch = 7;
+  repeated uint32 ordered_compute_node_ids = 8;
+  uint32 main_node_id = 9;
+  string capability_digest = 10;
+  // Framed pages during harvest, or deduplicated WriteBatch blobs in Apply.
+  repeated bytes replica_mem_batches = 11;
+  // Data-block offsets occupied by this fileset. Failover Apply carries
+  // this so every compute node can ReportDataBlockUsed without scanning
+  // SST indexes again. Empty on the happy path.
+  repeated uint64 used_data_blocks = 12;
+  uint32 replica_mem_group_count = 13;
+  uint64 replica_mem_group_size = 14;
+  string replica_mem_error = 15;
+  uint64 owner_epoch = 16;
+  repeated ReplicaMemGroupMeta replica_mem_groups = 17;
+  reserved 18;
+  VersionGcMetaPb gc_meta = 19;
+}
+
+message ReplicaMemGroupMeta {
+  uint32 source_node_id = 1;
+  uint64 config_epoch = 2;
+  uint64 mem_seq = 3;
+  int32 target_slot = 4;
+  uint64 total_bytes = 5;
+  uint32 batch_count = 6;
+  uint64 source_boot_inc = 7;
+  uint64 writer_generation = 8;
+  uint64 wal_file_number = 9;
+}
+
+message UnrefRemoteVersionArg { RpcObjectHandlePb remote_version = 1; }
+message UnrefRemoteVersionReply {}
+
+message LeaseFileNumbersArg {
+  uint64 epoch = 1;
+  uint32 count = 2;  // must be 4096, re-validated by the server
+  uint64 membership_epoch = 3;
+  ProcessIdentityPb requester = 4;
+}
+message LeaseFileNumbersReply {
+  uint64 start = 1;  // inclusive
+  uint64 limit = 2;  // exclusive
+  string status = 3; // empty = OK
+}
+
+message ReserveCompactionArg {
+  uint64 epoch = 1;
+  uint64 job_id = 2;
+  uint64 attempt = 3;
+  int32 source_level = 4;
+  repeated uint64 input_files = 5;
+  bytes source_lo = 6;
+  bytes source_hi = 7;
+  bytes output_lo = 8;
+  bytes output_hi = 9;
+  int32 output_level = 10;      // -1 = no output interval
+  bytes grandparent_lo = 11;
+  bytes grandparent_hi = 12;
+  int32 grandparent_level = 13; // -1 = none
+  uint64 membership_epoch = 14;
+  uint32 shard_id = 15;
+  uint32 owner_node_id = 16;
+  bool is_l0_intra = 17;
+  reserved 18;
+  uint32 source_input_count = 19;
+}
+message ReservedInterval {
+  int32 level = 1;
+  bytes lo = 2;
+  bytes hi = 3;
+  bool is_read = 4;
+  bool is_l0_intra = 5;
+}
+
+message ReserveCompactionReply {
+  string status = 1;
+  uint64 job_id = 2;
+  // Current Authority reserved input-file set and write/read intervals.
+  // Filled on success and rejection so a delegated planner can filter
+  // locally instead of discovering interval conflicts only after a
+  // failed Reserve RPC. Same reply, not a second broadcast path.
+  repeated uint64 reserved_files = 3;
+  repeated ReservedInterval reserved_intervals = 4;
+  bool preserve_tombstones = 5;
+  uint64 window_min_cutoff = 6;
+  reserved 7, 8;
+}
+
+message CommitCompactionArg {
+  uint64 epoch = 1;
+  uint64 job_id = 2;
+  uint64 attempt = 3;
+  // Module 7 (S3): Prepared payload installed by main on commit. Fields 1-3
+  // unchanged from module 6.
+  VersionEditLightPb vel = 4;
+  uint32 shard_id = 5;
+  bytes cursor = 6;
+  reserved 7;
+  reserved "blocks_to_delete";
+  uint64 membership_epoch = 8;
+  int32 storage_slot = 9;
+  StagingRefPb gc_staging = 10;
+}
+message CommitCompactionReply { string status = 1; }
+
+message AbortCompactionArg {
+  uint64 epoch = 1;
+  uint64 job_id = 2;
+  uint64 attempt = 3;
+  uint64 membership_epoch = 4;
+}
+message AbortCompactionReply { string status = 1; }
+
+message ReportCreditArg {
+  uint64 epoch = 1;
+  uint64 membership_epoch = 2;
+  uint32 node_id = 3;
+  uint32 inflight_jobs = 6;
+  repeated JobAttemptPb subwork_receipts = 7;
+}
+message ReportCreditReply {
+  string status = 1;
+  uint32 yield_next_job_to = 5;
+  repeated JobAttemptPb retired_subwork = 6;
+  reserved 7;
+}
+
+message VersionEditLightPb {
+  message elem1 {
+    int32 e1 = 1;
+    uint64 e2 = 2;
+  }
+  message elem2 {
+    int32 e1 = 1;
+    FileMetaDataPb e2 = 2;
+  }
+  repeated elem1 deleted_files = 1;
+  repeated elem2 new_files = 2;
+  VersionGcMetaPb gc_meta = 3;
+}
+message ReportFlushArg {
+  VersionEditLightPb version_edit_light = 1;
+  int32 which_client = 2;
+  uint64 log_number = 3;
+  uint64 which_mem_seq = 4;
+  uint64 flush_epoch = 5;
+  uint64 sealed_for_shard_epoch = 6;
+  uint64 successor_first_wal = 7;
+  uint64 replica_config_epoch = 8;
+  uint64 source_boot_inc = 9;
+  uint64 acked_mem_seq = 10;
+  uint64 max_installed_sequence = 11;
+  optional uint64 writer_generation = 12;
+}
+message ReportFlushReply { string status = 1; }
+
+message UnrefDataForCopyArg {
+  RpcObjectHandlePb copy_sync = 1;
+  bool failed = 2;
+  int32 storage_slot = 3;
+  uint64 owner_epoch = 4;
+  reserved 5;
+}
+message UnrefDataForCopyReply {}
+
+message RetireReplicaMemArg {
+  int32 target_slot = 1;
+  uint64 source_node_id = 2;
+  uint64 mem_seq = 3;
+  uint64 config_epoch = 4;
+  uint64 source_boot_inc = 5;
+}
+message RetireReplicaMemReply {
+  bool retired = 1;
+  uint32 holder_node_id = 2;
+  uint64 holder_boot_inc = 3;
+  string status = 4;
+}
+
+message PutArg {
+  uint64 shard_epoch = 1;
+  bytes key = 2;
+  bytes value = 3;
+}
+
+enum RpcErrorCode {
+  RPC_OK = 0;
+  RPC_STALE_SHARD_EPOCH = 1;
+  RPC_UNAVAILABLE_VIEW = 2;
+  RPC_OUTCOME_UNKNOWN = 3;
+  RPC_NOT_FOUND = 4;
+  RPC_INVALID_ARGUMENT = 5;
+  RPC_IO_ERROR = 6;
+  RPC_ABORTED = 7;
+  RPC_CORRUPTION = 8;
+  RPC_NOT_SUPPORTED = 9;
+  RPC_NO_SPACE = 10;
+  RPC_SHARD_SEALING_NOT_APPLIED = 11;
+}
+
+message ShardRoutingDelta {
+  uint64 shard_epoch = 1;
+  bytes min_key_include = 2;
+  bytes max_key_not_include = 3;
+  optional uint32 responding_node_id = 4;
+  optional uint64 responding_boot_inc = 5;
+  optional uint64 target_generation = 6;
+  optional uint64 target_shard_epoch = 7;
+}
+
+enum ShardReadMode {
+  SHARD_READ_LATEST = 0;
+  SHARD_READ_SNAPSHOT = 1;
+  SHARD_READ_HISTORY = 2;
+}
+
+message PutReply {
+  RpcErrorCode code = 1;
+  string message = 2;
+  ShardRoutingDelta routing_delta = 3;
+}
+
+message DeleteArg {
+  uint64 shard_epoch = 1;
+  bytes key = 2;
+}
+message DeleteReply {
+  RpcErrorCode code = 1;
+  string message = 2;
+  ShardRoutingDelta routing_delta = 3;
+}
+
+message GetArg {
+  bytes key = 1; 
+  uint64 snapshot_sequence_number = 2;
+  bool mem_only = 3;
+  bool return_internal_record = 4;
+  int32 target_slot = 5;
+  uint64 owner_epoch = 6;
+  bool for_replica_slot = 7;
+  uint64 shard_epoch = 8;
+  ShardReadMode read_mode = 9;
+  uint32 history_source_node_id = 10;
+  uint64 old_shard_epoch = 11;
+  uint64 cutoff_seq = 12;
+  bool check_handoff_coverage = 13;
+  uint64 session_id = 14;
+  RpcObjectHandlePb snapshot_handle = 15;
+  uint64 membership_epoch = 16;
+  uint64 history_source_boot_inc = 17;
+}
+message InternalRecord { uint64 sequence_number = 1; bool deleted = 2; }
+message GetReply {
+  bytes value = 1;
+  RpcErrorCode code = 2;
+  InternalRecord internal_record = 3;
+  string message = 4;
+  ShardRoutingDelta routing_delta = 5;
+  bool handoff_covered = 6;
+}
+
+
+message ClientSample {
+  bytes key = 1;
+  uint32 op_type = 2;
+  uint64 delay_ns = 3;
+  uint32 node_id = 4;
+  uint64 shard_epoch = 5;
+}
+message ReportClientSamplesArg { repeated ClientSample samples = 1; }
+message ReportClientSamplesReply {}
+
+message SealShardEpochArg {
+  uint64 old_generation = 1;
+  uint64 target_generation = 2;
+  uint64 old_shard_epoch = 3;
+  ShardRoutingDelta target = 4;
+}
+message PrepareWriterGenerationArg {
+  uint64 target_generation = 1;
+  ShardRoutingDelta target = 2;
+  uint64 old_shard_epoch = 3;
+}
+message WindowPublishRecordPb {
+  message Participant {
+    uint32 physical_node_id = 1;
+    uint64 boot_inc = 2;
+    uint64 old_shard_epoch = 3;
+    uint64 new_shard_epoch = 4;
+    bytes old_min_key = 5;
+    bytes old_max_key = 6;
+    bytes new_min_key = 7;
+    bytes new_max_key = 8;
+    repeated HandoffSource handoff_sources = 9;
+    uint64 wal_retention_target_epoch = 10;
+    uint64 wal_retention_storage_epoch = 11;
+    uint64 wal_retention_freeze_transition = 12;
+  }
+  uint64 window_id = 1;
+  uint64 membership_epoch = 2;
+  uint64 routing_commit_version = 3;
+  uint64 global_cutoff = 4;
+  bool has_removed_node = 5;
+  uint32 removed_node_id = 6;
+  repeated Participant participants = 7;
+}
+message RoutingCheckpointPb {
+  RoutingTable table = 1;
+  uint64 last_generation = 2;
+  uint64 settled_prefix_window_id = 3;
+  repeated uint64 settled_window_ids = 4;
+  map<uint32, uint64> owner_max_issued_epoch = 5;
+  repeated uint64 writer_generations = 6;
+  repeated uint32 node_indices = 7;
+  map<uint32, uint64> inherited_sequence_floor = 8;
+}
+message PublishWriterGenerationArg {
+  SealShardEpochArg cutoff = 1;
+  uint64 global_cutoff = 2;
+  WindowPublishRecordPb window_record = 3;
+  uint64 checkpoint_covered_prefix = 4;
+  repeated uint64 checkpoint_covered_windows = 5;
+}
+message PublishWriterGenerationReply { int32 status = 1; }
+message PrepareWriterGenerationReply { int32 status = 1; }
+message CancelWriterGenerationArg {
+  uint64 target_generation = 1;
+  ShardRoutingDelta target = 2;
+}
+message CancelWriterGenerationReply { int32 status = 1; }
+message SealShardEpochReply {
+  int32 status = 1;
+  uint64 highest_assigned = 2;
+}
+message FlushForCloseArg {}
+message FlushForCloseReply {
+  int32 status = 1;
+  uint64 last_sequence = 2;
+}
+
+message WaitReArrangeSyncArg {}
+message WaitReArrangeSyncReply { int32 status = 1; }
+
+message FinishAndRetireShardEpochArg {
+  uint64 generation = 1;
+  uint64 shard_epoch = 2;
+  uint64 handoff_edit_id = 3;
+  WindowPublishRecordPb window_record = 4;
+  uint64 checkpoint_covered_prefix = 5;
+  repeated uint64 checkpoint_covered_windows = 6;
+}
+message FinishAndRetireShardEpochReply { int32 status = 1; }
+
+message StopArg { enum Phase { STOP = 0; FREEZE = 1; DRAIN = 2; } Phase phase = 1; }
+message StopReply {}
+
+message AllNodesInitOkArg {}
+message AllNodesInitOkReply {}
+
+message DataBlockMetaPb {
+  repeated uint64 offset_list = 1;
+  repeated uint64 size_list = 2;
+}
+message BlockHandlePb {
+  uint64 offset = 1;
+  uint64 size = 2;
+}
+
+message DoSubCompactionArg {
+  message DataBlockList { repeated DataBlockMetaPb data_block_list = 1; }
+  repeated DataBlockList data_block_list_list = 1;
+  bytes min_internal_key_include = 2;
+  bytes max_internal_key_not_include = 3;
+  uint64 min_seq = 4;
+  int32 input_level = 5;
+  bool preserve_tombstones = 6;
+  int32 storage_slot = 7;
+  repeated bytes reuse_gap_starts = 8;
+  int32 output_level = 9;
+  uint64 job_id = 10;
+  uint64 attempt = 11;
+  uint32 task_id = 12;
+  uint32 manager_node_id = 13;
+  uint64 manager_boot_inc = 14;
+}
+message DoSubCompactionReply {
+  message BlockHandleList { repeated BlockHandlePb block_handle_list = 1; }
+  repeated BlockHandleList block_handle_list_list = 1;
+  message KeyBoundList {
+    bytes left_bound = 1;
+    bytes right_bound = 2;
+  }
+  repeated KeyBoundList min_max_internal_key_list = 2;
+  bool failed = 3;
+  repeated SubcompactionBloomChunkPb rewritten_bloom_chunks = 4;
+  repeated BlockReturnExtentPb allocated_extents = 5;
+}
+
+message DoSubCompactionGroupArg {
+  repeated DoSubCompactionArg do_sub_compaction_arg_list = 1;
+}
+message DoSubCompactionGroupReply {
+  repeated DoSubCompactionReply do_sub_compaction_reply_list = 1;
+  bool executor_unavailable = 2;
+}
+
+message CreateFilePbArg {
+  uint64 which_copy = 1;
+  bytes file_name = 2;
+  uint64 file_size_mb = 3;
+  // Non-zero: truncate bytes. Else BlobfsInitialFileSizeBytes(file_size_mb).
+  uint64 file_size_bytes = 4;
+  bool defer_zk = 5;
+  optional uint32 writer_node_id = 6;
+  optional uint64 writer_boot_inc = 7;
+  bool retry = 8;
+}
+message CreateFilePbReply {
+  string status = 1;
+  bytes encoded_meta = 2;
+  int32 zk_version = 3;
+  int32 pool_ready_version = 4;
+}
+
+message DeleteFilePbArg {
+  uint64 which_copy = 1;
+  bytes file_name = 2;
+  reserved 3, 4;
+  bool defer_zk = 5;
+  bytes storage_node_name = 6;
+  reserved 7;
+  uint64 file_size = 8;
+  bool has_expected_zk_version = 9;
+  int32 expected_zk_version = 10;
+}
+message DeleteFilePbReply {
+  string status = 1;
+}
+
+message DeleteFilesBatchPbArg {
+  repeated DeleteFilePbArg items = 1;
+}
+message DeleteFilesBatchPbReply {
+  string status = 1;
+  repeated string statuses = 2;
+}
+
+message ReserveFilePbArg {
+  uint64 which_copy = 1;
+  bytes file_name = 2;
+  uint64 target_size_bytes = 3;
+  reserved 4;
+  bool defer_zk = 5;
+  bytes storage_node_name = 6;
+  uint64 current_file_size = 7;
+}
+message ReserveFilePbReply {
+  string status = 1;
+  bytes encoded_meta = 2;
+  int32 zk_version = 3;
+}
+
+message ProcessIdentityPb {
+  uint32 physical_node_id = 1;
+  uint64 boot_inc = 2;
+}
+
+message BlockGrantPb {
+  ProcessIdentityPb owner = 1;
+  uint64 id = 2;
+  fixed64 capability = 3;
+  uint64 allocator_generation = 4;
+}
+
+message BlockReturnExtentPb {
+  uint64 start = 1;
+  uint64 count = 2;
+  BlockGrantPb grant = 3;
+}
+
+message BlockAllocRequestMetaPb {
+  uint32 caller_node_id = 1;
+  uint64 caller_boot_id = 2;
+  uint64 client_req_id = 3;
+  uint64 ack_req_id = 4;
+}
+
+message GetBlockAllocSnapshotPbArg {
+  uint64 slot = 1;
+}
+
+message BlockAllocGrantSnapshotPb {
+  uint64 grant_id = 1;
+  ProcessIdentityPb owner = 2;
+  uint64 capability = 3;
+  repeated uint64 rle_blocks = 4;
+}
+
+message GetBlockAllocSnapshotPbReply {
+  string status = 1;
+  uint64 slot = 2;
+  uint64 generation = 3;
+  uint64 incarnation = 4;
+  uint64 block_count = 5;
+  uint64 applied_vt_seq = 6;
+  uint64 in_progress_vt_seq = 7;
+  uint32 next_batch_index = 8;
+  uint64 next_grant_id = 9;
+  uint64 owner_epoch = 10;
+  repeated uint64 allocated_rle_blocks = 11;
+  repeated BlockAllocGrantSnapshotPb grants = 12;
+  repeated ProcessIdentityPb isolated_processes = 13;
+  repeated uint32 committed_retirees = 14;
+}
+
+message BlockAllocMetaPb {
+  uint64 generation = 1;
+  uint64 incarnation = 2;
+  uint64 block_count = 3;
+  uint64 reset_storage_generation = 4;
+  string reset_members_digest = 5;
+  bool has_persistent_state = 6;
+  uint64 head = 7;
+}
+
+message BlockAllocManifestPb {
+  uint64 seq = 1;
+  uint64 chunk_count = 2;
+  uint64 total_bytes = 3;
+  fixed32 crc = 4;
+  bytes inline_data = 5;
+}
+
+message BlockAllocWalPb {
+  enum Op {
+    MALLOC = 0;
+    RETURN = 1;
+    RETIRE = 2;
+    GC_RELEASE = 3;
+    ISOLATE = 4;
+    RECLAIM = 5;
+    AUTHORIZE_RETIRE = 6;
+    RESET_SLOT = 7;
+    REPORT_USED = 8;
+  }
+  Op op = 1;
+  repeated uint64 runs = 2;
+  BlockGrantPb grant = 3;
+  ProcessIdentityPb dead = 4;
+  uint32 node = 5;
+  uint64 vt_seq = 6;
+  uint32 batch_index = 7;
+  bool final_batch = 8;
+  BlockAllocRequestMetaPb caller = 9;
+  bytes digest = 10;
+  bytes reply = 11;
+  BlockAllocMetaPb reset = 12;
+  uint64 incarnation = 13;
+}
+
+message BlockAllocCheckpointPb {
+  GetBlockAllocSnapshotPbReply state = 1;
+  repeated BlockAllocWalPb cached = 2;
+  repeated BlockAllocRequestMetaPb watermarks = 3;
+  BlockAllocMetaPb meta = 4;
+}
+
+message MallocBlocksPbArg {
+  uint64 which_copy = 1;
+  bool query_generation_only = 2;
+  ProcessIdentityPb requester = 3;
+  BlockAllocRequestMetaPb req_meta = 4;
+  uint64 expected_generation = 5;
+  uint64 expected_incarnation = 6;
+}
+message MallocBlocksPbReply {
+  repeated uint64 blocks = 1;
+  uint64 allocator_generation = 2;
+  BlockGrantPb grant = 3;
+  uint64 pool_incarnation = 4;
+  string status = 5;
+}
+
+message ReportBlockUsedPbArg {
+  uint64 which_copy = 1;
+  repeated uint64 blocks = 2;
+  uint64 allocator_generation = 3;
+  ProcessIdentityPb reporter = 4;
+  uint64 pool_incarnation = 5;
+  BlockAllocRequestMetaPb req_meta = 6;
+}
+message ReportBlockUsedPbReply {
+  string status = 1;
+  uint64 allocator_generation = 2;
+}
+
+message ReturnBlocksPbArg {
+  uint64 which_copy = 1;
+  ProcessIdentityPb returner = 2;
+  repeated BlockReturnExtentPb extents = 3;
+  bool recycle = 4;
+  BlockAllocRequestMetaPb req_meta = 5;
+  uint64 pool_incarnation = 6;
+}
+message ReturnBlocksPbReply {
+  string status = 1;
+  BlockGrantPb recycled_grant = 2;
+}
+
+message AuthorizeCommittedRetirementPbArg {
+  uint64 slot = 1;
+  uint32 node_id = 2;
+  uint64 pool_incarnation = 3;
+}
+message AuthorizeCommittedRetirementPbReply {
+  string status = 1;
+}
+
+message ResetSlotAllocatorPbArg {
+  uint64 slot = 1;
+  uint64 storage_generation = 2;
+  string members_digest = 3;
+  uint64 expected_generation = 4;
+  uint64 expected_incarnation = 5;
+  BlockAllocRequestMetaPb req_meta = 6;
+}
+message ResetSlotAllocatorPbReply {
+  bool ok = 1;
+  string status = 2;
+  uint64 new_generation = 3;
+  uint64 new_incarnation = 4;
+}
+
+message RetireCommittedBlocksPbArg {
+  uint64 which_copy = 1;
+  repeated uint64 blocks = 2;
+  uint64 allocator_generation = 3;
+  ProcessIdentityPb retiree = 4;
+  bool recycle = 5;
+  BlockAllocRequestMetaPb req_meta = 6;
+  uint64 pool_incarnation = 7;
+}
+message RetireCommittedBlocksPbReply {
+  string status = 1;
+  BlockGrantPb recycled_grant = 2;
+}
+
+message IsolateDeadProcessGrantsPbArg {
+  uint64 slot = 1;
+  uint64 pool_incarnation = 2;
+  ProcessIdentityPb dead_identity = 3;
+  BlockAllocRequestMetaPb req_meta = 4;
+}
+message IsolateDeadProcessGrantsPbReply {
+  string status = 1;
+  repeated uint64 candidate_blocks = 2;
+}
+message ReclaimDeadProcessBlocksPbArg {
+  uint64 slot = 1;
+  uint64 pool_incarnation = 2;
+  ProcessIdentityPb dead_identity = 3;
+  repeated uint64 unused_blocks = 4;
+  BlockAllocRequestMetaPb req_meta = 5;
+}
+message ReclaimDeadProcessBlocksPbReply { string status = 1; }
+
+message ReleaseGcVersionBlocksPbArg {
+  uint64 which_copy = 1;
+  uint64 pool_incarnation = 2;
+  uint64 vt_seq = 3;
+  repeated uint64 blocks = 4;
+  uint32 batch_index = 5;
+  bool is_final_batch = 6;
+}
+
+message ReleaseGcVersionBlocksPbReply {
+  string status = 1;
+}
+
+message OrderedVersionEditPb {
+  uint64 epoch = 1;
+  uint64 edit_id = 2;
+  uint64 prev_edit_id = 3;
+  VersionEditLightPb payload = 4;
+}
+message ReportVersionEditPbArg {
+  OrderedVersionEditPb ordered_edit = 1;
+  // Scheme A: one pin per (follower, edit_id). Followers install it on the
+  // Version they apply and Unref it when that Version's refs_ hits 0.
+  // Main never writes this into the outbox payload.
+  RpcObjectHandlePb remote_version = 2;
+}
+message ReportVersionEditPbReply {
+  uint64 applied_watermark = 1;
+  uint64 accepted_edit_id = 2;
+}
+
+message MakeAndRegisterWritableFilePbArg {
+  bytes file_name = 1;
+  uint64 num = 2;
+  int32 target_slot = 3;
+  uint64 owner_epoch = 4;
+  uint64 config_epoch = 5;
+  optional uint32 writer_node_id = 6;
+  optional uint64 writer_boot_inc = 7;
+}
+
+message ReplicaSstFileTask {
+  uint64 file_number = 1;
+  uint64 file_size = 2;
+}
+message PrepareReplicaSstBatchArg {
+  int32 target_slot = 1;
+  uint64 owner_epoch = 2;
+  uint64 config_epoch = 3;
+  uint64 edit_id = 4;
+  uint64 attempt_id = 5;
+  uint32 owner_node_id = 6;
+  int32 primary_source_slot = 7;
+  repeated int32 fallback_source_slots = 8;
+  repeated ReplicaSstFileTask files = 9;
+  uint64 storage_generation = 10;
+  uint64 owner_boot_inc = 11;
+}
+message PrepareReplicaSstBatchReply { bool accepted = 1; string error = 2; }
+message ReplicaSstFileResult {
+  uint64 file_number = 1;
+  uint64 file_size = 2;
+  bool ok = 3;
+  string error = 4;
+  bytes encoded_meta = 5;
+  int32 pool_ready_version = 6;
+  uint64 create_rpc_ns = 7;
+}
+message ReportReplicaFilesReadyArg {
+  int32 target_slot = 1;
+  uint64 owner_epoch = 2;
+  uint64 edit_id = 3;
+  uint64 attempt_id = 4;
+  uint32 executor_node_id = 5;
+  repeated ReplicaSstFileResult results = 6;
+  uint64 storage_generation = 7;
+  uint64 executor_boot_inc = 8;
+}
+message ReportReplicaFilesReadyReply {
+  bool accepted = 1;
+  string error = 2;
+  repeated uint64 discard_temp_file_numbers = 3;
+}
+message MakeAndRegisterWritableFilePbReply {
+  uint64 current_used_size = 1;
+  uint64 file_size = 2;
+  repeated uint64 cluster_list = 3;
+  bytes storage_node_name = 4;
+  bytes file_name = 5;
+  int32 which_copy = 6;
+  reserved 7;
+  int32 zk_version = 8;
+  int64 which_client = 9;
+  int32 pool_ready_version = 10;
+  uint64 create_rpc_ns = 11;
+}
+
+message WriteRptArg {
+  repeated bytes batches = 1;
+  uint64 which_node = 2;
+  uint64 which_mem = 3;
+  uint64 config_epoch = 4;
+  uint64 batch_id = 5;
+  int32 target_slot = 6;
+  uint64 source_boot_inc = 7;
+  uint64 writer_generation = 8;
+  uint64 wal_file_number = 9;
+}
+message WriteRptReply { bool accepted = 1; }
+
+message AddL0Arg {
+  VersionEditLightPb vel = 1;
+  int32 from_which_node = 2;
+  uint64 from_which_mem = 3;
+  int32 target_slot = 4;
+  uint64 owner_epoch = 5;
+  uint64 config_epoch = 7;
+  uint64 stream_epoch = 8;
+  uint64 superseding_copy_edit_id = 9;
+  uint64 copy_outbox_epoch = 10;
+  uint64 source_boot_inc = 11;
+}
+message AddL0Reply {
+  uint64 owner_epoch = 1;
+  reserved 2;
+}
+
+message SyncVersionArg {
+  RpcObjectHandlePb copy_sync = 1;
+  OrderedVersionEditPb ordered_edit = 2;
+  int32 source_copy = 3;
+  // AddReplica: tell a fresh copy to set applied_watermark without copy_files.
+  uint64 adopt_watermark = 4;
+  // AddReplica full-copy install. Must not adopt a live outbox epoch.
+  bool replica_snapshot = 5;
+  int32 target_slot = 6;
+  uint64 owner_epoch = 7;
+}
+message SyncVersionReply {
+  uint64 applied_watermark = 1;
+  uint64 accepted_edit_id = 2;
+  uint64 owner_epoch = 3;
+}
+
+message RegisterIteratorArg {
+  bool external_session = 14;
+  uint64 shard_epoch = 1;
+  ShardReadMode read_mode = 2;
+  optional bytes min_key_include = 3;
+  optional bytes max_key_not_include = 4;
+  uint32 history_source_node_id = 5;
+  uint64 old_shard_epoch = 6;
+  uint64 cutoff_seq = 7;
+  uint64 session_id = 8;
+  RpcObjectHandlePb snapshot_handle = 9;
+  bool exclusive_start = 10;
+  uint64 membership_epoch = 11;
+  optional uint64 snapshot_sequence_number = 12;
+  uint64 history_source_boot_inc = 13;
+}
+message RegisterIteratorReply {
+  uint64 sequence = 1;
+  RpcObjectHandlePb iterator = 2;
+  RpcErrorCode code = 3;
+  string message = 4;
+  ShardRoutingDelta routing_delta = 5;
+  bool handoff_covered = 6;
+}
+message UnregisterIteratorArg{
+  RpcObjectHandlePb iterator = 1;
+  uint64 session_id = 2;
+  RpcObjectHandlePb snapshot_handle = 3;
+}
+message UnregisterIteratorReply {
+  RpcErrorCode code = 1;
+  string message = 2;
+}
+
+enum iterator_type{
+    internal_iterator = 0;
+    db_iterator = 1;
+  }
+message ScanArg{
+  RpcObjectHandlePb iterator = 1;
+  iterator_type iterator_type_describer= 2;
+  bytes key = 3;
+  int32 len = 4;
+  uint64 sequence = 5;
+  bytes max_key_not_include = 6;
+  bool is_max_key_infinite = 7;
+  bool return_internal_records = 8;
+  bool exclusive_start = 9;
+  uint64 session_id = 10;
+  optional uint64 exclusive_sequence_floor = 11;
+}
+message ScanReply{
+  message KeyValuePair{
+    bytes key = 1;
+    bytes value = 2;
+    InternalRecord internal_record = 3;
+  }
+  repeated KeyValuePair key_value_pair_list = 1;
+  RpcObjectHandlePb iterator = 2;
+  RpcErrorCode code = 3;
+  bool has_more = 4;
+  string message = 5;
+}
+
+message ScanReplicaSlotArg {
+  int32 slot = 1;
+  bytes start_key = 2;
+  bool include_start = 3;
+  uint32 limit = 4;
+}
+message ScanReplicaSlotEntry {
+  bytes key = 1;
+  bytes value = 2;
+}
+message ScanReplicaSlotReply {
+  int32 status = 1;
+  string error = 2;
+  repeated ScanReplicaSlotEntry entries = 3;
+  bool has_more = 4;
+  bytes next_key = 5;
+}
+
+message HandoffSource {
+  uint32 source_node_id = 1;
+  uint64 source_boot_inc = 2;
+  uint64 old_shard_epoch = 3;
+  bytes min_key_include = 4;
+  bytes max_key_not_include = 5;
+  uint64 cutoff_seq = 6;
+}
+message ShardRouteEntry {
+  uint32 node_id = 1;
+  uint64 boot_inc = 2;
+  string rpc_endpoint = 3;
+  bytes min_key_include = 4;
+  bytes max_key_not_include = 5;
+  uint64 shard_epoch = 6;
+  repeated HandoffSource handoff_sources = 7;
+}
+message GetMainAuthorityArg {
+  optional uint32 wait_old_node_id = 1;
+  uint64 wait_old_boot_inc = 2;
+  uint64 min_authority_epoch = 3;
+  bool wait_ready = 4;
+}
+message GetMainAuthorityReply {
+  int32 status = 1;
+  uint64 authority_epoch = 2;
+  uint32 main_node_id = 3;
+  uint64 main_boot_inc = 4;
+  string main_rpc_endpoint = 5;
+  bool ready = 6;
+}
+message RouteWait {
+  optional uint64 authority_epoch = 1;
+  optional uint64 membership_epoch = 2;
+  optional uint64 observed_routing_version = 3;
+  optional uint32 owner_node_id = 4;
+  optional uint64 owner_boot_inc = 5;
+  optional uint64 observed_shard_epoch = 6;
+  oneof target {
+    uint64 min_shard_epoch = 7;
+    HandoffSource retired_source = 8;
+  }
+  optional uint64 target_generation = 9;
+}
+message GetRoutingTableArg {
+  optional uint32 wait_dead_node_id = 1;
+  optional uint64 wait_dead_boot_inc = 2;
+  RouteWait wait_route = 3;
+}
+message GetRoutingTableReply {
+  RoutingTable table = 1;
+  int32 status = 2;
+  optional uint64 authority_epoch = 3;
+  optional uint64 cancelled_generation = 4;
+}
+message RoutingTable {
+  uint64 membership_epoch = 1;
+  uint64 routing_commit_version = 2;
+  repeated ShardRouteEntry entries = 3;
+}
+enum SnapshotPhase {
+  SNAPSHOT_PIN = 0;
+  SNAPSHOT_CAPTURE = 1;
+  SNAPSHOT_RETAIN = 2;
+  SNAPSHOT_RELEASE = 3;
+}
+message GetSnapshotArg{
+  bool external_session = 9;
+  RpcObjectHandlePb snapshot_handle = 1;
+  uint64 retain_through = 2;
+  SnapshotPhase phase = 3;
+  uint64 session_id = 4;
+  uint64 membership_epoch = 5;
+  uint64 shard_epoch = 6;
+  uint64 boot_inc = 7;
+  uint64 capture_id = 8;
+}
+message GetSnapshotReply{
+  uint64 sequence_number = 1;
+  RpcErrorCode code = 2;
+  RpcObjectHandlePb snapshot_handle = 3;
+  uint64 membership_epoch = 4;
+  uint64 shard_epoch = 5;
+  bool handoff_finished = 6;
+  string message = 7;
+}
+
+message PauseCompactionArg {}
+message PauseCompactionReply {}
+
+message EnableCompactionArg {}
+message EnableCompactionReply {}
+
+message SetStorageFrozenArg {
+  bool frozen = 1;
+  uint64 epoch = 2;
+  // Freeze: current primary slot whose in-flight I/O must fail-return.
+  // -1 means do not fail I/O. Not a detach.
+  int32 fail_io_slot = 3;
+  // Freeze-window SST Get must use the same copy that Apply will promote.
+  // Unset / negative: no freeze copy selected.
+  optional int32 freeze_copy_index = 4;
+  int32 target_slot = 5;
+  uint64 owner_epoch = 6;
+  bool for_replica_slot = 7;
+}
+message SetStorageFrozenReply {
+  string error = 1;
+}
+
+message ApplyStorageFailoverArg {
+  RecoverVersionReply fileset = 1;
+  int32 new_primary_slot = 2;
+  uint64 failover_epoch = 3;
+  int32 promote_copy_index = 4;
+  bool defer_unfreeze = 5;
+}
+message ApplyStorageFailoverReply {
+  string error = 1;
+  // Compute edits above this prefix were superseded without installing their pins.
+  optional uint64 previous_applied_edit_id = 2;
+}
+
+message StorageMemberReplacement {
+  string bdev_name = 1;
+  string old_storage_ip = 2;
+  string new_storage_ip = 3;
+  string nqn = 4;
+  string trsvcid = 5;
+}
+
+message AddReplicaArg {
+  reserved 1, 2, 6, 7;
+  reserved "new_storage_ip", "old_storage_ip", "nqn", "trsvcid";
+  string copy_rpc_ip = 3;
+  int32 copy_rpc_port = 4;
+  // 0 = rebind the storage pool (IP map, detach/attach, open_ext, blobfs, GetClient).
+  // 1 = connect new copy, snapshot CopyBlocks, Unref pin, SyncVersion.
+  int32 stage = 5;
+  int32 slot = 8;
+  int32 target_slot = 9;
+  uint64 owner_epoch = 10;
+  bool for_replica_slot = 11;
+  repeated StorageMemberReplacement members = 12;
+}
+message AddReplicaReply {
+  string error = 1;
+}
+
+message TakeoverReplicaSlotArg {
+  int32 slot = 1;
+  uint32 new_owner_node_id = 2;
+  uint64 new_owner_epoch = 3;
+  uint64 adopt_edit_id = 4;
+  uint64 outbox_epoch = 5;
+  bool fence_only = 6;
+  bool open_fresh_slot = 7;
+  bool orchestrate = 8;
+}
+message TakeoverReplicaSlotReply {
+  bool ok = 1;
+  uint64 owner_epoch = 2;
+  uint64 recovered_watermark = 3;
+  uint32 recovered_files = 4;
+  string error = 5;
+}
+
+message UpdateReplicaTopologyArg {
+  uint64 config_epoch = 1;
+  repeated uint32 executor_node_ids = 2;
+  repeated int32 slot_ids = 3;
+  repeated uint32 slot_owner_node_ids = 4;
+  repeated uint64 slot_owner_epochs = 5;
+  reserved 6, 7;
+  repeated uint32 live_compute_node_ids = 8;
+  uint64 membership_epoch = 9;
+  uint32 failed_node_id = 10;
+  uint64 failed_boot_inc = 11;
+  uint64 failure_op_id = 12;
+}
+message UpdateReplicaTopologyReply { string error = 1; }
+
+message JobAttemptPb {
+  uint64 job_id = 1;
+  uint64 attempt = 2;
+}
+
+message SlotPublishedFilesPb {
+  message File {
+    uint64 file_number = 1;
+    reserved 2;
+  }
+  int32 target_slot = 1;
+  repeated File files = 2;
+  uint64 storage_generation = 3;
+}
+
+message SettleSurvivingExecutorOutputsArg {
+  message Takeover {
+    repeated JobAttemptPb aborted_attempts = 1;
+  }
+  Takeover takeover = 6;
+  uint32 dead_node_id = 1;
+  uint64 dead_boot_inc = 2;
+  uint64 failure_op_id = 3;
+  repeated JobAttemptPb committed_attempts = 4;
+  repeated SlotPublishedFilesPb published_slot_files = 5;
+}
+
+message SettleSurvivingExecutorOutputsReply {
+  bool ok = 1;
+  string error = 2;
+  uint64 reclaimed_subwork_extents = 3;
+  uint64 reclaimed_sst_copy_extents = 4;
+  uint64 preserved_committed_receipts = 5;
+}
+
+message CollectProtectedBlocksArg {
+  uint32 dead_node_id = 1;
+  uint64 dead_boot_inc = 2;
+  uint64 failure_op_id = 3;
+  reserved 4, 5;
+  bool fence_only = 6;
+  uint64 takeover_epoch = 7;
+  map<uint64, uint64> installed_flushes = 8;
+  repeated WindowPublishRecordPb committed_windows = 9;
+  RecoverVersionReply takeover_version = 10;
+  bool resume_gc = 11;
+  bool publish_ready = 13;
+  RoutingTable takeover_routing = 14;
+  UpdateReplicaTopologyArg takeover_topology = 12;
+}
+message ProtectedSlotBlocksPb {
+  int32 slot = 1;
+  repeated uint64 blocks = 2;
+}
+message CollectProtectedBlocksReply {
+  string error = 1;
+  repeated ProtectedSlotBlocksPb slots = 2;
+  repeated WindowPublishRecordPb retained_windows = 4;
+  uint64 survivor_boot = 5;
+  map<int32, uint64> slot_owner_epochs = 6;
+  uint64 copy_watermark = 7;
+  uint64 applied_edit_id = 8;
+  repeated uint64 retained_primary_files = 9;
+  uint64 covered_shard_epoch = 10;
+  uint64 storage_epoch = 11;
+  reserved 3;
+}
+
+message FailComputeNodeArg { uint32 dead_node_id = 1; }
+message FailComputeNodeReply {
+  bool ok = 1;
+  string error = 2;
+}
+
+message OpenSessionArg { uint64 session_id = 1; uint64 boot_inc = 2; uint64 ttl_ms = 3; }
+message OpenSessionReply { RpcErrorCode code = 1; string message = 2;  }
+message KeepAliveSessionArg { uint64 session_id = 1; }
+message KeepAliveSessionReply { RpcErrorCode code = 1; string message = 2;  }
+message CloseSessionArg { uint64 session_id = 1; }
+message CloseSessionReply { RpcErrorCode code = 1; string message = 2;  }
+message GetDbPropertyArg { string name = 1; }
+message GetDbPropertyReply { RpcErrorCode code = 1; string message = 2; bytes value = 3; }
+message SetReplicationBatchSizeArg { int32 batch_size = 1; bool post_failover = 2; }
+message SetReplicationBatchSizeReply { RpcErrorCode code = 1; string message = 2;  }
+message FlushPendingReplicationArg { uint64 timeout_ms = 1; }
+message FlushPendingReplicationReply { RpcErrorCode code = 1; string message = 2; bool timed_out = 3; }
+message FlushActiveMemTablesArg {}
+message FlushActiveMemTablesReply { RpcErrorCode code = 1; string message = 2; }
+
+service XzxzServiceTest {
+  rpc OpenSession(OpenSessionArg) returns(OpenSessionReply) {}
+  rpc KeepAliveSession(KeepAliveSessionArg) returns(KeepAliveSessionReply) {}
+  rpc CloseSession(CloseSessionArg) returns(CloseSessionReply) {}
+  rpc GetDbProperty(GetDbPropertyArg) returns(GetDbPropertyReply) {}
+  rpc SetReplicationBatchSize(SetReplicationBatchSizeArg) returns(SetReplicationBatchSizeReply) {}
+  rpc FlushPendingReplication(FlushPendingReplicationArg) returns(FlushPendingReplicationReply) {}
+  rpc FlushActiveMemTables(FlushActiveMemTablesArg) returns(FlushActiveMemTablesReply) {}
+
+  rpc TakeoverReplicaSlot(TakeoverReplicaSlotArg) returns(TakeoverReplicaSlotReply) {}
+  rpc UpdateReplicaTopology(UpdateReplicaTopologyArg) returns(UpdateReplicaTopologyReply) {}
+  rpc CollectProtectedBlocks(CollectProtectedBlocksArg) returns(CollectProtectedBlocksReply) {}
+  rpc SettleSurvivingExecutorOutputs(SettleSurvivingExecutorOutputsArg) returns(SettleSurvivingExecutorOutputsReply) {}
+  rpc FailComputeNode(FailComputeNodeArg) returns(FailComputeNodeReply) {}
+  rpc WaitServerToQuit(WaitServerToQuitArg) returns(WaitServerToQuitReply) {}
+  rpc ReportClientConnected(ReportClientConnectedArg)
+      returns(ReportClientConnectedReply) {}
+  rpc RecoverVersion(RecoverVersionArg) returns(RecoverVersionReply) {}
+  rpc RefreshMembership(RefreshMembershipArg) returns(RefreshMembershipReply) {}
+  rpc EmptyTest(EmptyTestArg) returns(EmptyTestReply) {}
+  rpc UnrefRemoteVersion(UnrefRemoteVersionArg)
+      returns(UnrefRemoteVersionReply) {}
+  rpc LeaseFileNumbers(LeaseFileNumbersArg) returns(LeaseFileNumbersReply) {}
+  rpc ReserveCompaction(ReserveCompactionArg) returns(ReserveCompactionReply) {}
+  rpc CommitCompaction(CommitCompactionArg) returns(CommitCompactionReply) {}
+  rpc AbortCompaction(AbortCompactionArg) returns(AbortCompactionReply) {}
+  rpc ReportCredit(ReportCreditArg) returns(ReportCreditReply) {}
+  rpc GetMainAuthority(GetMainAuthorityArg) returns(GetMainAuthorityReply) {}
+  rpc GetRoutingTable(GetRoutingTableArg) returns(GetRoutingTableReply) {}
+  rpc ReportFlush(ReportFlushArg) returns(ReportFlushReply) {}
+  rpc UnrefDataForCopy(UnrefDataForCopyArg) returns(UnrefDataForCopyReply) {}
+  rpc RetireReplicaMem(RetireReplicaMemArg) returns(RetireReplicaMemReply) {}
+  rpc Delete(DeleteArg) returns(DeleteReply) {}
+  rpc Get(GetArg) returns(GetReply) {}
+  rpc ReportClientSamples(ReportClientSamplesArg) returns(ReportClientSamplesReply) {}
+  rpc SealShardEpoch(SealShardEpochArg) returns(SealShardEpochReply) {}
+  rpc PublishWriterGeneration(PublishWriterGenerationArg) returns(PublishWriterGenerationReply) {}
+  rpc PrepareWriterGeneration(PrepareWriterGenerationArg) returns(PrepareWriterGenerationReply) {}
+  rpc CancelWriterGeneration(CancelWriterGenerationArg) returns(CancelWriterGenerationReply) {}
+  rpc FlushForClose(FlushForCloseArg) returns(FlushForCloseReply) {}
+  rpc WaitReArrangeSync(WaitReArrangeSyncArg) returns(WaitReArrangeSyncReply) {}
+  rpc FinishAndRetireShardEpoch(FinishAndRetireShardEpochArg) returns(FinishAndRetireShardEpochReply) {}
+  rpc Stop(StopArg) returns(StopReply) {}
+  rpc AllNodesInitOk(AllNodesInitOkArg) returns(AllNodesInitOkReply) {}
+  rpc CreateFilePb(CreateFilePbArg) returns(CreateFilePbReply) {}
+  rpc DeleteFilePb(DeleteFilePbArg) returns(DeleteFilePbReply) {}
+  rpc DeleteFilesBatchPb(DeleteFilesBatchPbArg) returns(DeleteFilesBatchPbReply) {}
+  rpc ReserveFilePb(ReserveFilePbArg) returns(ReserveFilePbReply) {}
+  rpc GetBlockAllocSnapshotPb(GetBlockAllocSnapshotPbArg) returns(GetBlockAllocSnapshotPbReply) {}
+  rpc MallocBlocksPb(MallocBlocksPbArg) returns(MallocBlocksPbReply) {}
+  rpc ReportBlockUsedPb(ReportBlockUsedPbArg) returns(ReportBlockUsedPbReply) {}
+  rpc ReturnBlocksPb(ReturnBlocksPbArg) returns(ReturnBlocksPbReply) {}
+  rpc AuthorizeCommittedRetirementPb(AuthorizeCommittedRetirementPbArg)
+      returns(AuthorizeCommittedRetirementPbReply) {}
+  rpc ResetSlotAllocatorPb(ResetSlotAllocatorPbArg)
+      returns(ResetSlotAllocatorPbReply) {}
+  rpc RetireCommittedBlocksPb(RetireCommittedBlocksPbArg)
+      returns(RetireCommittedBlocksPbReply) {}
+  rpc IsolateDeadProcessGrantsPb(IsolateDeadProcessGrantsPbArg) returns(IsolateDeadProcessGrantsPbReply) {}
+  rpc ReclaimDeadProcessBlocksPb(ReclaimDeadProcessBlocksPbArg) returns(ReclaimDeadProcessBlocksPbReply) {}
+  rpc ReleaseGcVersionBlocksPb(ReleaseGcVersionBlocksPbArg)
+      returns(ReleaseGcVersionBlocksPbReply) {}
+  rpc ReportVersionEditPb(ReportVersionEditPbArg)
+      returns(ReportVersionEditPbReply) {}
+  rpc MakeAndRegisterWritableFilePb(MakeAndRegisterWritableFilePbArg)
+      returns(MakeAndRegisterWritableFilePbReply) {}
+  rpc PrepareReplicaSstBatch(PrepareReplicaSstBatchArg)
+      returns(PrepareReplicaSstBatchReply) {}
+  rpc ReportReplicaFilesReady(ReportReplicaFilesReadyArg)
+      returns(ReportReplicaFilesReadyReply) {}
+  rpc WriteRpt(WriteRptArg) returns(WriteRptReply) {}
+  rpc AddL0(AddL0Arg) returns(AddL0Reply) {}
+  rpc SyncVersion(SyncVersionArg) returns(SyncVersionReply) {}
+  rpc Put(PutArg) returns(PutReply) {}
+  rpc DoSubCompactionGroup(DoSubCompactionGroupArg)
+      returns(DoSubCompactionGroupReply) {}
+  rpc RegisterIterator(RegisterIteratorArg) returns(RegisterIteratorReply) {}
+  rpc UnregisterIterator(UnregisterIteratorArg) returns(UnregisterIteratorReply) {}
+  rpc Scan(ScanArg) returns(ScanReply) {}
+  rpc ScanReplicaSlot(ScanReplicaSlotArg) returns (ScanReplicaSlotReply) {}
+  rpc GetSnapshot(GetSnapshotArg) returns(GetSnapshotReply) {}
+  rpc PauseCompaction(PauseCompactionArg) returns(PauseCompactionReply) {}
+  rpc EnableCompaction(EnableCompactionArg) returns(EnableCompactionReply) {}
+  rpc SetStorageFrozen(SetStorageFrozenArg) returns(SetStorageFrozenReply) {}
+  rpc ApplyStorageFailover(ApplyStorageFailoverArg)
+      returns(ApplyStorageFailoverReply) {}
+  rpc AddReplica(AddReplicaArg) returns(AddReplicaReply) {}
+}

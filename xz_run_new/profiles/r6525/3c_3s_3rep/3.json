@@ -1,0 +1,164 @@
+{
+  "subsystems": [
+    {
+      "config": [
+        {
+          "method": "iobuf_set_options",
+          "params": {
+            "small_pool_count": 265535,
+            "large_pool_count": 4096
+          }
+        },
+        {
+          "method": "bdev_set_options",
+          "params": {
+            "bdev_auto_examine": true,
+            "bdev_io_cache_size": 128,
+            "bdev_io_pool_size": 65535
+          }
+        },
+        {
+          "method": "bdev_nvme_set_options",
+          "params": {
+            "action_on_timeout": "none",
+            "timeout_us": 0,
+            "timeout_admin_us": 0,
+            "keep_alive_timeout_ms": 1000000,
+            "transport_retry_count": 7,
+            "arbitration_burst": 0,
+            "low_priority_weight": 0,
+            "medium_priority_weight": 0,
+            "high_priority_weight": 0,
+            "nvme_adminq_poll_period_us": 10000,
+            "nvme_ioq_poll_period_us": 0,
+            "io_queue_requests": 10240,
+            "delay_cmd_submit": true,
+            "bdev_retry_count": 0,
+            "transport_ack_timeout": 0,
+            "ctrlr_loss_timeout_sec": 0,
+            "reconnect_delay_sec": 0,
+            "fast_io_fail_timeout_sec": 0,
+            "generate_uuids": false,
+            "transport_tos": 0,
+            "io_path_stat": false,
+            "rdma_srq_size": 10240
+          }
+        },
+        {
+          "method": "bdev_nvme_attach_controller",
+          "params": {
+            "ctrlr_loss_timeout_sec": 0,
+            "ddgst": false,
+            "fast_io_fail_timeout_sec": 0,
+            "hdgst": false,
+            "name": "Node3",
+            "prchk_guard": false,
+            "prchk_reftag": false,
+            "reconnect_delay_sec": 0,
+            "traddr": "0000:c1:00.0",
+            "trtype": "PCIe"
+          }
+        }
+      ],
+      "subsystem": "bdev"
+    },
+    {
+      "config": [
+        {
+          "method": "nvmf_set_config",
+          "params": {
+            "admin_cmd_passthru": {
+              "identify_ctrlr": false
+            },
+            "discovery_filter": "match_any"
+          }
+        },
+        {
+          "method": "nvmf_set_max_subsystems",
+          "params": {
+            "max_subsystems": 1024
+          }
+        },
+        {
+          "method": "nvmf_set_crdt",
+          "params": {
+            "crdt1": 0,
+            "crdt2": 0,
+            "crdt3": 0
+          }
+        },
+        {
+          "method": "nvmf_create_transport",
+          "params": {
+            "abort_timeout_sec": 1,
+            "acceptor_backlog": 100,
+            "buf_cache_size": 4096,
+            "dif_insert_or_strip": false,
+            "in_capsule_data_size": 8192,
+            "io_unit_size": 8192,
+            "max_aq_depth": 128,
+            "max_io_qpairs_per_ctrlr": 127,
+            "max_io_size": 131072,
+            "max_queue_depth": 2048,
+            "max_srq_depth": 4096,
+            "no_srq": false,
+            "no_wr_batching": false,
+            "num_shared_buffers": 81440,
+            "trtype": "RDMA",
+            "zcopy": true
+          }
+        },
+        {
+          "method": "nvmf_create_subsystem",
+          "params": {
+            "allow_any_host": true,
+            "ana_reporting": false,
+            "max_cntlid": 65519,
+            "max_namespaces": 32,
+            "min_cntlid": 1,
+            "model_number": "SPDK_Controller1",
+            "nqn": "nqn.2016-06.io.spdk:cnode3",
+            "serial_number": "SPDK00000000000001"
+          }
+        },
+        {
+          "method": "nvmf_subsystem_add_ns",
+          "params": {
+            "namespace": {
+              "bdev_name": "Node3n1",
+              "nguid": "00000000000000000000000000000003",
+              "nsid": 1,
+              "uuid": "00000000-0000-0000-0000-000000000003"
+            },
+            "nqn": "nqn.2016-06.io.spdk:cnode3"
+          }
+        },
+        {
+          "method": "nvmf_subsystem_add_listener",
+          "params": {
+            "listen_address": {
+              "adrfam": "IPv4",
+              "traddr": "10.10.1.4",
+              "trsvcid": "4420",
+              "trtype": "RDMA"
+            },
+            "nqn": "nqn.2016-06.io.spdk:cnode3"
+          }
+        },
+        {
+          "method": "nvmf_subsystem_add_listener",
+          "params": {
+            "listen_address": {
+              "adrfam": "IPv4",
+              "traddr": "10.10.1.4",
+              "trsvcid": "4421",
+              "trtype": "RDMA"
+            },
+            "nqn": "nqn.2016-06.io.spdk:cnode3"
+          }
+        }
+      ],
+      "subsystem": "nvmf"
+    }
+  ]
+}

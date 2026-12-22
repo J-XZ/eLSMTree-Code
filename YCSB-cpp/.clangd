@@ -1,0 +1,5 @@
+CompileFlags:
+  CompilationDatabase: build
+
+Hover:
+  ShowAKA: true

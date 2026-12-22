@@ -1,0 +1,4 @@
+CompileFlags:
+  CompilationDatabase: ../build/leveldb_new/build
+Hover:
+  ShowAKA: true

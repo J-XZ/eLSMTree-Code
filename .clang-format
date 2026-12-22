@@ -1,0 +1,28 @@
+# Run manually to reformat a file:
+# clang-format -i --style=file <file>
+# find . -iname '*.cc' -o -iname '*.h' -o -iname '*.h.in' | xargs clang-format -i --style=file
+BasedOnStyle: Google
+DerivePointerAlignment: false
+SortIncludes: Never
+IndentWidth: 2
+PointerAlignment: Right
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLambdasOnASingleLine: None
+AllowShortLoopsOnASingleLine: false
+UseTab: Never
+ContinuationIndentWidth: 2
+IndentPPDirectives: None
+ColumnLimit: 100
+AlignConsecutiveMacros: AcrossComments
+InsertBraces: true
+MaxEmptyLinesToKeep: 4
+AlignAfterOpenBracket: BlockIndent
+
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: true
+  AcrossComments: false
+  AlignCompound: true
+
+AlignEscapedNewlines: Left
+SeparateDefinitionBlocks: Always

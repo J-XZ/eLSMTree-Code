@@ -1,0 +1,12 @@
+[submodule "libbloom"]
+	path = libbloom
+	url = https://github.com/jvirkki/libbloom.git
+[submodule "grpc"]
+	path = grpc
+	url = https://github.com/grpc/grpc.git
+[submodule "zookeeper"]
+	path = zookeeper
+	url = https://github.com/apache/zookeeper.git
+[submodule "GSL"]
+	path = GSL
+	url = https://github.com/microsoft/GSL.git

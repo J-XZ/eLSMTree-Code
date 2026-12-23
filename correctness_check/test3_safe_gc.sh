@@ -17,7 +17,7 @@ for ((round = 1; round <= ROUNDS; round++)); do
 	t3_load
 
 	t3_start_scan_and_updates
-	t3_wait_vts_blocked
+	t3_vt_verify
 	t3_crash_and_verify_scan
 	t3_recover_and_verify_vt
 

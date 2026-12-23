@@ -83,7 +83,7 @@ t3_start_scan_and_updates() {
 	update_pid=$!
 }
 
-t3_wait_vts_blocked() {
+t3_vt_verify() {
 	local deadline=$((SECONDS + 300)) count remaining
 	ops_at_vt=''
 	while ((SECONDS < deadline)); do
